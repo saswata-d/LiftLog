@@ -52,6 +52,29 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  app.post("/api/exercises/import", async (req, res) => {
+    try {
+      const { exercises: exerciseList } = req.body;
+      if (!Array.isArray(exerciseList)) {
+        return res.status(400).json({ message: "Invalid format. Expected { exercises: [...] }" });
+      }
+      const validExercises = exerciseList.map((e: any) => ({
+        name: String(e.name || ""),
+        muscleGroup: e.muscleGroup || null,
+        equipment: e.equipment || null,
+        thumbnailUrl: e.thumbnailUrl || null,
+        videoUrl: e.videoUrl || null,
+        notes: e.notes || null,
+        archived: false
+      })).filter((e: any) => e.name.trim() !== "");
+      
+      const result = await storage.importExercises(validExercises);
+      res.status(201).json(result);
+    } catch (err) {
+      res.status(500).json({ message: "Import failed" });
+    }
+  });
+
   // Routines
   app.get(api.routines.list.path, async (req, res) => {
     const routines = await storage.getRoutines();

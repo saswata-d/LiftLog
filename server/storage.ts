@@ -17,6 +17,7 @@ export interface IStorage {
   createExercise(exercise: InsertExercise): Promise<Exercise>;
   updateExercise(id: number, exercise: Partial<InsertExercise>): Promise<Exercise | undefined>;
   deleteExercise(id: number): Promise<void>;
+  importExercises(exerciseList: InsertExercise[]): Promise<{ imported: number; skipped: number; exercises: Exercise[] }>;
 
   // Routines
   getRoutines(): Promise<RoutineWithExercises[]>;
@@ -65,6 +66,33 @@ export class DatabaseStorage implements IStorage {
 
   async deleteExercise(id: number): Promise<void> {
     await db.update(exercises).set({ archived: true }).where(eq(exercises.id, id));
+  }
+
+  async importExercises(exerciseList: InsertExercise[]): Promise<{ imported: number; skipped: number; exercises: Exercise[] }> {
+    const existingExercises = await this.getExercises();
+    const existingNames = new Set(existingExercises.map(e => e.name.toLowerCase()));
+    const seenInBatch = new Set<string>();
+    
+    const toImport: InsertExercise[] = [];
+    let skipped = 0;
+    
+    for (const exercise of exerciseList) {
+      const nameLower = exercise.name.toLowerCase();
+      if (existingNames.has(nameLower) || seenInBatch.has(nameLower)) {
+        skipped++;
+      } else {
+        seenInBatch.add(nameLower);
+        toImport.push(exercise);
+      }
+    }
+    
+    const imported: Exercise[] = [];
+    for (const exercise of toImport) {
+      const created = await this.createExercise(exercise);
+      imported.push(created);
+    }
+    
+    return { imported: imported.length, skipped, exercises: imported };
   }
 
   // Routines

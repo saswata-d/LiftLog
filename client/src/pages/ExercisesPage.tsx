@@ -1,23 +1,27 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Search, Loader2, Play, Video } from "lucide-react";
+import { Plus, Search, Loader2, Video, Upload, FileJson } from "lucide-react";
 import { useExercises, useCreateExercise, useUpdateExercise, useDeleteExercise } from "@/hooks/use-exercises";
 import { insertExerciseSchema, type Exercise, type InsertExercise } from "@shared/schema";
 import { Layout } from "@/components/Layout";
 import { ExerciseCard } from "@/components/ExerciseCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function ExercisesPage() {
   const { data: exercises, isLoading } = useExercises();
   const [search, setSearch] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
@@ -30,9 +34,14 @@ export default function ExercisesPage() {
     <Layout 
       title="Exercises" 
       action={
-        <Button onClick={() => setIsCreateOpen(true)} size="icon" className="rounded-full h-10 w-10 shadow-lg shadow-orange-500/20 bg-orange-500 hover:bg-orange-600" data-testid="button-add-exercise">
-          <Plus className="w-5 h-5" />
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => setIsImportOpen(true)} size="icon" variant="outline" className="rounded-full h-10 w-10" data-testid="button-import-exercises">
+            <Upload className="w-5 h-5" />
+          </Button>
+          <Button onClick={() => setIsCreateOpen(true)} size="icon" className="rounded-full h-10 w-10 shadow-lg shadow-orange-500/20 bg-orange-500 hover:bg-orange-600" data-testid="button-add-exercise">
+            <Plus className="w-5 h-5" />
+          </Button>
+        </div>
       }
     >
       <div className="relative mb-6">
@@ -61,7 +70,7 @@ export default function ExercisesPage() {
           {filteredExercises?.length === 0 && (
             <div className="col-span-full text-center py-12 text-muted-foreground">
               <p>No exercises found.</p>
-              <Button variant="link" onClick={() => setIsCreateOpen(true)}>Create one?</Button>
+              <Button variant="ghost" onClick={() => setIsCreateOpen(true)} className="text-orange-500 underline">Create one?</Button>
             </div>
           )}
         </div>
@@ -78,6 +87,11 @@ export default function ExercisesPage() {
         exercise={editingExercise} 
       />
 
+      <ImportExercisesDialog
+        open={isImportOpen}
+        onOpenChange={setIsImportOpen}
+      />
+
       <DeleteConfirmation 
         open={!!deletingId} 
         onOpenChange={(open) => !open && setDeletingId(null)}
@@ -85,6 +99,174 @@ export default function ExercisesPage() {
         id={deletingId}
       />
     </Layout>
+  );
+}
+
+function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [jsonText, setJsonText] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const importMutation = useMutation({
+    mutationFn: async (exercises: any[]) => {
+      const res = await apiRequest("POST", "/api/exercises/import", { exercises });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/exercises"] });
+      toast({ 
+        title: "Import Complete", 
+        description: `Imported ${data.imported} exercises. ${data.skipped > 0 ? `${data.skipped} duplicates skipped.` : ""}` 
+      });
+      setJsonText("");
+      onOpenChange(false);
+    },
+    onError: () => {
+      toast({ title: "Import Failed", description: "Could not import exercises. Check your data format.", variant: "destructive" });
+    }
+  });
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = event.target?.result as string;
+      
+      if (file.name.endsWith(".csv")) {
+        const exercises = parseCSV(content);
+        if (exercises.length > 0) {
+          importMutation.mutate(exercises);
+        } else {
+          toast({ title: "Invalid CSV", description: "No valid exercises found in CSV file.", variant: "destructive" });
+        }
+      } else {
+        try {
+          const data = JSON.parse(content);
+          const exercises = Array.isArray(data) ? data : data.exercises;
+          if (Array.isArray(exercises)) {
+            importMutation.mutate(exercises);
+          } else {
+            toast({ title: "Invalid JSON", description: "Expected an array of exercises or { exercises: [...] }", variant: "destructive" });
+          }
+        } catch {
+          toast({ title: "Parse Error", description: "Could not parse the file.", variant: "destructive" });
+        }
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const parseCSV = (content: string): any[] => {
+    const lines = content.trim().split("\n");
+    if (lines.length < 2) return [];
+    
+    const headers = lines[0].split(",").map(h => h.trim().toLowerCase().replace(/"/g, ""));
+    const exercises: any[] = [];
+    
+    for (let i = 1; i < lines.length; i++) {
+      const values = lines[i].split(",").map(v => v.trim().replace(/"/g, ""));
+      const exercise: any = {};
+      
+      headers.forEach((header, idx) => {
+        if (header === "name") exercise.name = values[idx];
+        else if (header === "musclegroup" || header === "muscle group" || header === "muscle") exercise.muscleGroup = values[idx];
+        else if (header === "equipment") exercise.equipment = values[idx];
+        else if (header === "notes") exercise.notes = values[idx];
+        else if (header === "thumbnailurl" || header === "thumbnail") exercise.thumbnailUrl = values[idx];
+        else if (header === "videourl" || header === "video") exercise.videoUrl = values[idx];
+      });
+      
+      if (exercise.name) exercises.push(exercise);
+    }
+    
+    return exercises;
+  };
+
+  const handlePasteImport = () => {
+    try {
+      const data = JSON.parse(jsonText);
+      const exercises = Array.isArray(data) ? data : data.exercises;
+      if (Array.isArray(exercises)) {
+        importMutation.mutate(exercises);
+      } else {
+        toast({ title: "Invalid Format", description: "Expected an array of exercises.", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Parse Error", description: "Invalid JSON format.", variant: "destructive" });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileJson className="w-5 h-5 text-orange-500" />
+            Import Exercises
+          </DialogTitle>
+          <DialogDescription>
+            Import exercises from a JSON or CSV file, or paste JSON data directly.
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-4">
+          <div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,.csv"
+              onChange={handleFileUpload}
+              className="hidden"
+              data-testid="input-file-upload"
+            />
+            <Button
+              variant="outline"
+              className="w-full py-8 border-dashed border-2 hover:border-orange-500"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importMutation.isPending}
+              data-testid="button-upload-file"
+            >
+              <Upload className="w-5 h-5 mr-2" />
+              Upload JSON or CSV File
+            </Button>
+          </div>
+
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-background px-2 text-muted-foreground">Or paste JSON</span>
+            </div>
+          </div>
+
+          <Textarea
+            placeholder='[{"name": "Lat Pulldown", "muscleGroup": "Back", "equipment": "Cable"}]'
+            value={jsonText}
+            onChange={(e) => setJsonText(e.target.value)}
+            className="min-h-[120px] font-mono text-sm"
+            data-testid="textarea-json-input"
+          />
+        </div>
+
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button 
+            onClick={handlePasteImport} 
+            disabled={!jsonText.trim() || importMutation.isPending}
+            className="bg-orange-500 hover:bg-orange-600"
+            data-testid="button-import-json"
+          >
+            {importMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+            Import from JSON
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
