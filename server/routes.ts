@@ -107,15 +107,21 @@ export async function registerRoutes(
     res.json(session);
   });
 
-  app.patch(api.workouts.finish.path, async (req, res) => {
+  app.patch(api.workouts.updateStatus.path, async (req, res) => {
     try {
-        const input = api.workouts.finish.input.parse(req.body);
-        const session = await storage.finishWorkoutSession(Number(req.params.id), new Date(input.endTime), input.notes);
+        const input = api.workouts.updateStatus.input.parse(req.body);
+        const session = await storage.updateWorkoutStatus(Number(req.params.id), input.status, input.endTime ? new Date(input.endTime) : undefined);
         if (!session) return res.status(404).json({ message: "Workout not found" });
         res.json(session);
     } catch (err) {
         res.status(400).json({ message: "Invalid input" });
     }
+  });
+
+  app.post(api.workouts.duplicateSet.path, async (req, res) => {
+    const set = await storage.duplicateSet(Number(req.params.id));
+    if (!set) return res.status(404).json({ message: "Set not found" });
+    res.status(201).json(set);
   });
 
   app.post(api.workouts.addExercise.path, async (req, res) => {

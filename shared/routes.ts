@@ -79,7 +79,7 @@ export const api = {
       method: 'GET' as const,
       path: '/api/routines',
       responses: {
-        200: z.array(z.custom<any>()), // Returns RoutineWithExercises[]
+        200: z.array(z.custom<any>()),
       },
     },
     create: {
@@ -90,7 +90,7 @@ export const api = {
         exercises: z.array(insertRoutineExerciseSchema.omit({ routineId: true })).optional()
       }),
       responses: {
-        201: z.custom<any>(), // Returns RoutineWithExercises
+        201: z.custom<any>(),
         400: errorSchemas.validation,
       },
     },
@@ -98,7 +98,7 @@ export const api = {
       method: 'GET' as const,
       path: '/api/routines/:id',
       responses: {
-        200: z.custom<any>(), // Returns RoutineWithExercises
+        200: z.custom<any>(),
         404: errorSchemas.notFound,
       },
     },
@@ -116,7 +116,7 @@ export const api = {
       method: 'GET' as const,
       path: '/api/workouts',
       responses: {
-        200: z.array(z.custom<any>()), // Returns WorkoutSessionWithDetails[]
+        200: z.array(z.custom<any>()),
       },
     },
     create: {
@@ -127,7 +127,7 @@ export const api = {
         notes: z.string().optional()
       }),
       responses: {
-        201: z.custom<any>(), // Returns WorkoutSessionWithDetails
+        201: z.custom<any>(),
         400: errorSchemas.validation,
       },
     },
@@ -135,29 +135,28 @@ export const api = {
       method: 'GET' as const,
       path: '/api/workouts/:id',
       responses: {
-        200: z.custom<any>(), // Returns WorkoutSessionWithDetails
+        200: z.custom<any>(),
         404: errorSchemas.notFound,
       },
     },
-    finish: {
+    updateStatus: {
       method: 'PATCH' as const,
-      path: '/api/workouts/:id/finish',
+      path: '/api/workouts/:id/status',
       input: z.object({
-        endTime: z.string(), // ISO date string
-        notes: z.string().optional()
+        status: z.enum(["idle", "active", "paused", "completed"]),
+        endTime: z.string().optional(),
       }),
       responses: {
         200: z.custom<typeof workoutSessions.$inferSelect>(),
         404: errorSchemas.notFound,
       },
     },
-    // Endpoints for manipulating workout state
     addExercise: {
       method: 'POST' as const,
       path: '/api/workouts/:id/exercises',
       input: insertWorkoutExerciseSchema.omit({ sessionId: true }),
       responses: {
-        201: z.custom<any>(), // Returns WorkoutExercise with Exercise
+        201: z.custom<any>(),
       }
     },
     addSet: {
@@ -165,7 +164,14 @@ export const api = {
       path: '/api/workouts/exercises/:exerciseId/sets',
       input: insertSetSchema.omit({ workoutExerciseId: true }),
       responses: {
-        201: z.custom<any>(), // Returns Set
+        201: z.custom<any>(),
+      }
+    },
+    duplicateSet: {
+      method: 'POST' as const,
+      path: '/api/sets/:id/duplicate',
+      responses: {
+        201: z.custom<any>(),
       }
     },
     updateSet: {
@@ -173,7 +179,7 @@ export const api = {
       path: '/api/sets/:id',
       input: insertSetSchema.partial(),
       responses: {
-        200: z.custom<any>(), // Returns Set
+        200: z.custom<any>(),
       }
     },
     deleteSet: {
@@ -209,9 +215,6 @@ export const api = {
   }
 };
 
-// ============================================
-// REQUIRED: buildUrl helper
-// ============================================
 export function buildUrl(path: string, params?: Record<string, string | number>): string {
   let url = path;
   if (params) {

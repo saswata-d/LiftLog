@@ -8,9 +8,10 @@ import { z } from "zod";
 export const exercises = pgTable("exercises", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
-  muscleGroup: text("muscle_group"), // e.g., "Chest", "Back", "Legs"
-  equipment: text("equipment"), // e.g., "Barbell", "Dumbbell", "Machine"
+  muscleGroup: text("muscle_group"),
+  equipment: text("equipment"),
   thumbnailUrl: text("thumbnail_url"),
+  videoUrl: text("video_url"), // Added for videos
   notes: text("notes"),
   archived: boolean("archived").default(false).notNull(),
 });
@@ -24,18 +25,21 @@ export const routines = pgTable("routines", {
 
 export const routineExercises = pgTable("routine_exercises", {
   id: serial("id").primaryKey(),
-  routineId: integer("routine_id").notNull(), // Foreign key to routines
-  exerciseId: integer("exercise_id").notNull(), // Foreign key to exercises
+  routineId: integer("routine_id").notNull(),
+  exerciseId: integer("exercise_id").notNull(),
   order: integer("order").notNull(),
   defaultSets: integer("default_sets"),
-  defaultReps: text("default_reps"), // Text to allow ranges like "8-12"
+  defaultReps: text("default_reps"),
   defaultRestSeconds: integer("default_rest_seconds"),
   notes: text("notes"),
+  groupType: text("group_type"), // "regular", "superset", "circuit"
+  groupId: text("group_id"), // To group exercises together
 });
 
 export const workoutSessions = pgTable("workout_sessions", {
   id: serial("id").primaryKey(),
-  routineId: integer("routine_id"), // Nullable (can be ad-hoc workout)
+  routineId: integer("routine_id"),
+  status: text("status").default("idle").notNull(), // "idle", "active", "paused", "completed"
   startTime: timestamp("start_time").defaultNow().notNull(),
   endTime: timestamp("end_time"),
   notes: text("notes"),
@@ -43,19 +47,22 @@ export const workoutSessions = pgTable("workout_sessions", {
 
 export const workoutExercises = pgTable("workout_exercises", {
   id: serial("id").primaryKey(),
-  sessionId: integer("session_id").notNull(), // Foreign key to workoutSessions
-  exerciseId: integer("exercise_id").notNull(), // Foreign key to exercises
+  sessionId: integer("session_id").notNull(),
+  exerciseId: integer("exercise_id").notNull(),
   order: integer("order").notNull(),
   notes: text("notes"),
+  category: text("category").default("exercises").notNull(), // "warmups", "stretching", "exercises", "cardio", "cool down"
+  groupType: text("group_type"), // "regular", "superset", "circuit"
+  groupId: text("group_id"),
 });
 
 export const sets = pgTable("sets", {
   id: serial("id").primaryKey(),
-  workoutExerciseId: integer("workout_exercise_id").notNull(), // Foreign key to workoutExercises
+  workoutExerciseId: integer("workout_exercise_id").notNull(),
   setNumber: integer("set_number").notNull(),
   weight: real("weight"),
   reps: integer("reps"),
-  rpe: real("rpe"), // Rate of Perceived Exertion (1-10)
+  rpe: real("rpe"),
   isWarmup: boolean("is_warmup").default(false).notNull(),
 });
 
@@ -129,7 +136,6 @@ export type InsertRoutine = z.infer<typeof insertRoutineSchema>;
 export type RoutineExercise = typeof routineExercises.$inferSelect;
 export type InsertRoutineExercise = z.infer<typeof insertRoutineExerciseSchema>;
 
-// A routine with its exercises loaded
 export type RoutineWithExercises = Routine & {
   exercises: (RoutineExercise & { exercise: Exercise })[];
 };
@@ -143,7 +149,6 @@ export type InsertWorkoutExercise = z.infer<typeof insertWorkoutExerciseSchema>;
 export type Set = typeof sets.$inferSelect;
 export type InsertSet = z.infer<typeof insertSetSchema>;
 
-// A full workout session with exercises and sets
 export type WorkoutSessionWithDetails = WorkoutSession & {
   exercises: (WorkoutExercise & {
     exercise: Exercise;

@@ -28,12 +28,13 @@ export interface IStorage {
   getWorkoutSessions(): Promise<WorkoutSessionWithDetails[]>;
   getWorkoutSession(id: number): Promise<WorkoutSessionWithDetails | undefined>;
   createWorkoutSession(session: InsertWorkoutSession): Promise<WorkoutSessionWithDetails>;
-  finishWorkoutSession(id: number, endTime: Date, notes?: string): Promise<WorkoutSession | undefined>;
+  updateWorkoutStatus(id: number, status: string, endTime?: Date): Promise<WorkoutSession | undefined>;
   
   // Workout Details
   addWorkoutExercise(data: InsertWorkoutExercise): Promise<WorkoutExercise>;
   deleteWorkoutExercise(id: number): Promise<void>;
   addSet(data: InsertSet): Promise<Set>;
+  duplicateSet(id: number): Promise<Set | undefined>;
   updateSet(id: number, data: Partial<InsertSet>): Promise<Set | undefined>;
   deleteSet(id: number): Promise<void>;
 
@@ -63,9 +64,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteExercise(id: number): Promise<void> {
-    // Soft delete is preferred in PRD, but let's do soft delete via 'archived' flag if simpler, 
-    // or real delete if no dependencies. PRD says 'Option A (preferred): soft delete'.
-    // We implemented 'archived' column.
     await db.update(exercises).set({ archived: true }).where(eq(exercises.id, id));
   }
 
@@ -156,34 +154,27 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createWorkoutSession(session: InsertWorkoutSession): Promise<WorkoutSessionWithDetails> {
-    const [newSession] = await db.insert(workoutSessions).values(session).returning();
+    const [newSession] = await db.insert(workoutSessions).values({ ...session, status: "idle" }).returning();
     
-    // If created from a routine, copy exercises? 
-    // The PRD says "App generates workout session with routine exercises".
-    // We should handle this logic in the storage or route. Let's do it here if routineId is present.
     if (newSession.routineId) {
       const routine = await this.getRoutine(newSession.routineId);
       if (routine && routine.exercises.length > 0) {
-        // Copy exercises to workout
         for (const re of routine.exercises) {
             const [we] = await db.insert(workoutExercises).values({
                 sessionId: newSession.id,
                 exerciseId: re.exerciseId,
                 order: re.order,
-                notes: re.notes
+                notes: re.notes,
+                groupType: re.groupType,
+                groupId: re.groupId,
             }).returning();
 
-            // Pre-create sets based on defaults?
-            // "Fast add set with default values prefilled".
-            // PRD doesn't explicitly say "create all sets immediately", but it's helpful.
-            // Let's create one empty set for each exercise to start, or leave it to the user.
-            // Let's create the first set if defaultSets > 0
             if (re.defaultSets && re.defaultSets > 0) {
                  for(let i=1; i<=re.defaultSets; i++) {
                      await db.insert(sets).values({
                          workoutExerciseId: we.id,
                          setNumber: i,
-                         reps: re.defaultReps ? parseInt(re.defaultReps) : undefined, // simple parse
+                         reps: re.defaultReps ? parseInt(re.defaultReps) : undefined,
                      });
                  }
             }
@@ -194,9 +185,9 @@ export class DatabaseStorage implements IStorage {
     return (await this.getWorkoutSession(newSession.id))!;
   }
 
-  async finishWorkoutSession(id: number, endTime: Date, notes?: string): Promise<WorkoutSession | undefined> {
+  async updateWorkoutStatus(id: number, status: string, endTime?: Date): Promise<WorkoutSession | undefined> {
     const [updated] = await db.update(workoutSessions)
-      .set({ endTime, notes: notes || undefined })
+      .set({ status: status as any, endTime: endTime || undefined })
       .where(eq(workoutSessions.id, id))
       .returning();
     return updated;
@@ -208,13 +199,31 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteWorkoutExercise(id: number): Promise<void> {
-    // Delete sets first (cascade is better but let's be safe)
     await db.delete(sets).where(eq(sets.workoutExerciseId, id));
     await db.delete(workoutExercises).where(eq(workoutExercises.id, id));
   }
 
   async addSet(data: InsertSet): Promise<Set> {
     const [newSet] = await db.insert(sets).values(data).returning();
+    return newSet;
+  }
+
+  async duplicateSet(id: number): Promise<Set | undefined> {
+    const [existing] = await db.select().from(sets).where(eq(sets.id, id));
+    if (!existing) return undefined;
+
+    // Find current max set number for this exercise
+    const allSets = await db.select().from(sets).where(eq(sets.workoutExerciseId, existing.workoutExerciseId));
+    const nextNum = Math.max(...allSets.map(s => s.setNumber)) + 1;
+
+    const [newSet] = await db.insert(sets).values({
+        workoutExerciseId: existing.workoutExerciseId,
+        setNumber: nextNum,
+        weight: existing.weight,
+        reps: existing.reps,
+        rpe: existing.rpe,
+        isWarmup: existing.isWarmup,
+    }).returning();
     return newSet;
   }
 
@@ -236,7 +245,7 @@ export class DatabaseStorage implements IStorage {
     const allSets = await db.select().from(sets);
 
     return {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       exercises: allExercises,
       routines: allRoutines,
