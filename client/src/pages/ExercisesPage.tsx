@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Search, Loader2 } from "lucide-react";
+import { Plus, Search, Loader2, Play, Video } from "lucide-react";
 import { useExercises, useCreateExercise, useUpdateExercise, useDeleteExercise } from "@/hooks/use-exercises";
 import { insertExerciseSchema, type Exercise, type InsertExercise } from "@shared/schema";
 import { Layout } from "@/components/Layout";
@@ -30,7 +30,7 @@ export default function ExercisesPage() {
     <Layout 
       title="Exercises" 
       action={
-        <Button onClick={() => setIsCreateOpen(true)} size="icon" className="rounded-full h-10 w-10 shadow-lg shadow-primary/20">
+        <Button onClick={() => setIsCreateOpen(true)} size="icon" className="rounded-full h-10 w-10 shadow-lg shadow-orange-500/20 bg-orange-500 hover:bg-orange-600" data-testid="button-add-exercise">
           <Plus className="w-5 h-5" />
         </Button>
       }
@@ -38,15 +38,16 @@ export default function ExercisesPage() {
       <div className="relative mb-6">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input 
-          className="pl-9 bg-white border-transparent shadow-sm focus-visible:ring-primary/20" 
+          className="pl-9 bg-white dark:bg-card border-transparent shadow-sm focus-visible:ring-orange-500/20" 
           placeholder="Search exercises..." 
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          data-testid="input-search-exercises"
         />
       </div>
 
       {isLoading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+        <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-orange-500" /></div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {filteredExercises?.map((exercise) => (
@@ -66,24 +67,21 @@ export default function ExercisesPage() {
         </div>
       )}
 
-      {/* Create Dialog */}
       <ExerciseFormDialog 
         open={isCreateOpen} 
         onOpenChange={setIsCreateOpen} 
       />
 
-      {/* Edit Dialog */}
       <ExerciseFormDialog 
         open={!!editingExercise} 
         onOpenChange={(open) => !open && setEditingExercise(null)} 
         exercise={editingExercise} 
       />
 
-      {/* Delete Confirmation */}
       <DeleteConfirmation 
         open={!!deletingId} 
         onOpenChange={(open) => !open && setDeletingId(null)}
-        onConfirm={() => deletingId && setDeletingId(null)} // Handled by component inside
+        onConfirm={() => deletingId && setDeletingId(null)}
         id={deletingId}
       />
     </Layout>
@@ -102,17 +100,17 @@ function ExerciseFormDialog({ open, onOpenChange, exercise }: { open: boolean, o
       muscleGroup: "",
       equipment: "",
       thumbnailUrl: "",
+      videoUrl: "",
       notes: "",
       archived: false,
     },
   });
 
-  // Reset form when dialog opens/closes or exercise changes
   const isOpen = open;
   if (isOpen && exercise && form.getValues().name !== exercise.name) {
     form.reset(exercise);
   } else if (isOpen && !exercise && form.getValues().name !== "") {
-    form.reset({ name: "", muscleGroup: "", equipment: "", thumbnailUrl: "", notes: "", archived: false });
+    form.reset({ name: "", muscleGroup: "", equipment: "", thumbnailUrl: "", videoUrl: "", notes: "", archived: false });
   }
 
   const onSubmit = async (data: InsertExercise) => {
@@ -148,7 +146,7 @@ function ExerciseFormDialog({ open, onOpenChange, exercise }: { open: boolean, o
                 <FormItem>
                   <FormLabel>Name</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. Bench Press" {...field} />
+                    <Input placeholder="e.g. Bench Press" {...field} data-testid="input-exercise-name" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -163,12 +161,12 @@ function ExerciseFormDialog({ open, onOpenChange, exercise }: { open: boolean, o
                     <FormLabel>Target Muscle</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value || undefined}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger data-testid="select-muscle-group">
                           <SelectValue placeholder="Select" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio"].map(m => (
+                        {["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio", "Full Body"].map(m => (
                           <SelectItem key={m} value={m}>{m}</SelectItem>
                         ))}
                       </SelectContent>
@@ -185,12 +183,12 @@ function ExerciseFormDialog({ open, onOpenChange, exercise }: { open: boolean, o
                     <FormLabel>Equipment</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value || undefined}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger data-testid="select-equipment">
                           <SelectValue placeholder="Select" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {["Barbell", "Dumbbell", "Machine", "Cable", "Bodyweight", "Kettlebell"].map(e => (
+                        {["Barbell", "Dumbbell", "Machine", "Cable", "Bodyweight", "Kettlebell", "Band", "Other"].map(e => (
                           <SelectItem key={e} value={e}>{e}</SelectItem>
                         ))}
                       </SelectContent>
@@ -205,16 +203,31 @@ function ExerciseFormDialog({ open, onOpenChange, exercise }: { open: boolean, o
               name="thumbnailUrl"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Image URL (Optional)</FormLabel>
+                  <FormLabel>Thumbnail URL (Optional)</FormLabel>
                   <FormControl>
-                    <Input placeholder="https://..." {...field} value={field.value || ''} />
+                    <Input placeholder="https://..." {...field} value={field.value || ''} data-testid="input-thumbnail-url" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="videoUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center gap-2">
+                    <Video className="w-4 h-4" /> Video URL (Optional)
+                  </FormLabel>
+                  <FormControl>
+                    <Input placeholder="YouTube, Vimeo, or direct link..." {...field} value={field.value || ''} data-testid="input-video-url" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
             <DialogFooter className="pt-4">
-              <Button type="submit" disabled={isPending} className="w-full">
+              <Button type="submit" disabled={isPending} className="w-full bg-orange-500 hover:bg-orange-600" data-testid="button-save-exercise">
                 {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 {exercise ? "Save Changes" : "Create Exercise"}
               </Button>
@@ -252,7 +265,7 @@ function DeleteConfirmation({ open, onOpenChange, onConfirm, id }: { open: boole
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={handleConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+          <AlertDialogAction onClick={handleConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid="button-confirm-delete">
             {deleteMutation.isPending ? "Deleting..." : "Delete"}
           </AlertDialogAction>
         </AlertDialogFooter>

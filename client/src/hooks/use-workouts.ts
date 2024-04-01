@@ -17,6 +17,7 @@ export function useWorkout(id: number) {
   return useQuery({
     queryKey: [api.workouts.get.path, id],
     enabled: !!id,
+    refetchInterval: 5000,
     queryFn: async () => {
       const url = buildUrl(api.workouts.get.path, { id });
       const res = await fetch(url);
@@ -45,20 +46,23 @@ export function useCreateWorkout() {
   });
 }
 
-export function useFinishWorkout() {
+export function useUpdateWorkoutStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, notes }: { id: number; notes?: string }) => {
-      const url = buildUrl(api.workouts.finish.path, { id });
+    mutationFn: async ({ id, status, endTime }: { id: number; status: "idle" | "active" | "paused" | "completed"; endTime?: string }) => {
+      const url = buildUrl(api.workouts.updateStatus.path, { id });
       const res = await fetch(url, {
-        method: api.workouts.finish.method,
+        method: api.workouts.updateStatus.method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ endTime: new Date().toISOString(), notes }),
+        body: JSON.stringify({ status, endTime }),
       });
-      if (!res.ok) throw new Error("Failed to finish workout");
-      return api.workouts.finish.responses[200].parse(await res.json());
+      if (!res.ok) throw new Error("Failed to update status");
+      return api.workouts.updateStatus.responses[200].parse(await res.json());
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [api.workouts.list.path] }),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: [api.workouts.get.path, variables.id] });
+      queryClient.invalidateQueries({ queryKey: [api.workouts.list.path] });
+    },
   });
 }
 
@@ -95,8 +99,25 @@ export function useAddSet() {
       return api.workouts.addSet.responses[201].parse(await res.json());
     },
     onSuccess: () => {
-      // Invalidate all workouts to be safe, or optimize to specific workout if possible
       queryClient.invalidateQueries({ queryKey: [api.workouts.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.workouts.get.path] });
+    },
+  });
+}
+
+export function useDuplicateSet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const url = buildUrl(api.workouts.duplicateSet.path, { id });
+      const res = await fetch(url, {
+        method: api.workouts.duplicateSet.method,
+        headers: { "Content-Type": "application/json" },
+      });
+      if (!res.ok) throw new Error("Failed to duplicate set");
+      return api.workouts.duplicateSet.responses[201].parse(await res.json());
+    },
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.workouts.get.path] });
     },
   });

@@ -8,54 +8,84 @@
   --font-display: 'Outfit', sans-serif;
   --font-body: 'Inter', sans-serif;
 
-  /* Modern Fitness Theme - Clean White/Gray with Electric Blue Accent */
+  /* FitLedger Theme - Clean with Orange accent */
   --background: 0 0% 100%;
   --foreground: 222 47% 11%;
   
-  --primary: 217 91% 60%; /* Electric Blue */
-  --primary-foreground: 210 40% 98%;
+  --primary: 24 95% 53%; /* Vibrant Orange */
+  --primary-foreground: 0 0% 100%;
   
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222 47% 11.2%;
+  --secondary: 220 14% 96%;
+  --secondary-foreground: 222 47% 11%;
   
-  --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 46.9%;
+  --muted: 220 14% 96%;
+  --muted-foreground: 220 9% 46%;
   
-  --accent: 217 91% 60%;
-  --accent-foreground: 210 40% 98%;
+  --accent: 24 95% 53%;
+  --accent-foreground: 0 0% 100%;
   
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
 
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --ring: 221.2 83.2% 53.3%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+
+  --border: 220 13% 91%;
+  --input: 220 13% 91%;
+  --ring: 24 95% 53%;
   
   --radius: 0.75rem;
+  
+  --sidebar-background: 220 14% 96%;
+  --sidebar-foreground: 222 47% 11%;
+  --sidebar-primary: 24 95% 53%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 220 14% 90%;
+  --sidebar-accent-foreground: 222 47% 11%;
+  --sidebar-border: 220 13% 91%;
+  --sidebar-ring: 24 95% 53%;
 }
 
 .dark {
-  --background: 222.2 84% 4.9%;
+  --background: 222 47% 6%;
   --foreground: 210 40% 98%;
   
-  --primary: 217 91% 60%;
-  --primary-foreground: 222.2 47.4% 11.2%;
+  --primary: 24 95% 53%;
+  --primary-foreground: 0 0% 100%;
   
-  --secondary: 217.2 32.6% 17.5%;
+  --secondary: 217 33% 17%;
   --secondary-foreground: 210 40% 98%;
   
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
+  --muted: 217 33% 17%;
+  --muted-foreground: 215 20% 65%;
   
-  --accent: 217 91% 60%;
-  --accent-foreground: 210 40% 98%;
+  --accent: 24 95% 53%;
+  --accent-foreground: 0 0% 100%;
   
-  --destructive: 0 62.8% 30.6%;
+  --destructive: 0 63% 31%;
   --destructive-foreground: 210 40% 98%;
+
+  --card: 222 47% 9%;
+  --card-foreground: 210 40% 98%;
   
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 224.3 76.3% 48%;
+  --popover: 222 47% 9%;
+  --popover-foreground: 210 40% 98%;
+  
+  --border: 217 33% 17%;
+  --input: 217 33% 17%;
+  --ring: 24 95% 53%;
+  
+  --sidebar-background: 222 47% 8%;
+  --sidebar-foreground: 210 40% 98%;
+  --sidebar-primary: 24 95% 53%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 217 33% 17%;
+  --sidebar-accent-foreground: 210 40% 98%;
+  --sidebar-border: 217 33% 17%;
+  --sidebar-ring: 24 95% 53%;
 }
 
 @layer base {
@@ -76,7 +106,7 @@
   }
   
   .glass-panel {
-    @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-xl;
+    @apply bg-white/80 dark:bg-card/80 backdrop-blur-md border border-white/20 dark:border-border/20 shadow-xl;
   }
   
   .card-hover {
@@ -94,4 +124,29 @@
 }
 ::-webkit-scrollbar-thumb {
   @apply bg-muted-foreground/20 rounded-full hover:bg-muted-foreground/40;
+}
+
+/* Category colors for workout sections */
+.category-warmups {
+  @apply border-l-4 border-l-amber-500;
+}
+.category-stretching {
+  @apply border-l-4 border-l-emerald-500;
+}
+.category-exercises {
+  @apply border-l-4 border-l-blue-500;
+}
+.category-cardio {
+  @apply border-l-4 border-l-rose-500;
+}
+.category-cooldown {
+  @apply border-l-4 border-l-violet-500;
+}
+
+/* Group styling for supersets/circuits */
+.group-superset {
+  @apply bg-purple-50 dark:bg-purple-950/30 border-l-4 border-l-purple-500;
+}
+.group-circuit {
+  @apply bg-cyan-50 dark:bg-cyan-950/30 border-l-4 border-l-cyan-500;
 }

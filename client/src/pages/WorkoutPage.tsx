@@ -1,23 +1,40 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useRoutines } from "@/hooks/use-routines";
-import { useCreateWorkout, useWorkout, useFinishWorkout, useAddSet, useUpdateSet, useDeleteSet, useAddWorkoutExercise, useDeleteWorkoutExercise } from "@/hooks/use-workouts";
+import { useCreateWorkout, useWorkout, useUpdateWorkoutStatus, useAddSet, useUpdateSet, useDeleteSet, useAddWorkoutExercise, useDeleteWorkoutExercise, useDuplicateSet } from "@/hooks/use-workouts";
 import { useExercises } from "@/hooks/use-exercises";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, Plus, Check, Clock, Trash2, Dumbbell, ChevronRight, X } from "lucide-react";
+import { Loader2, Plus, Clock, Trash2, Dumbbell, ChevronRight, X, Play, Pause, CheckCircle, Copy, Link } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
+
+const CATEGORIES = ["warmups", "stretching", "exercises", "cardio", "cooldown"] as const;
+type Category = typeof CATEGORIES[number];
+
+const CATEGORY_LABELS: Record<Category, string> = {
+  warmups: "Warmups",
+  stretching: "Stretching",
+  exercises: "Exercises",
+  cardio: "Cardio",
+  cooldown: "Cool Down",
+};
+
+const CATEGORY_COLORS: Record<Category, string> = {
+  warmups: "text-amber-600 dark:text-amber-400",
+  stretching: "text-emerald-600 dark:text-emerald-400",
+  exercises: "text-blue-600 dark:text-blue-400",
+  cardio: "text-rose-600 dark:text-rose-400",
+  cooldown: "text-violet-600 dark:text-violet-400",
+};
 
 export default function WorkoutPage() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const { data: routines } = useRoutines();
   const createWorkout = useCreateWorkout();
   const [activeWorkoutId, setActiveWorkoutId] = useState<number | null>(() => {
@@ -50,18 +67,19 @@ export default function WorkoutPage() {
   return (
     <Layout title="Start Workout">
       <div className="space-y-6">
-        <Card className="bg-primary text-primary-foreground border-none shadow-lg shadow-primary/20 overflow-hidden relative">
+        <Card className="bg-gradient-to-br from-orange-500 to-orange-600 text-white border-none shadow-lg shadow-orange-500/20 overflow-hidden relative">
           <div className="absolute right-0 top-0 p-8 opacity-10">
             <Dumbbell className="w-32 h-32 transform rotate-12" />
           </div>
           <CardContent className="p-6 relative z-10">
             <h2 className="text-2xl font-display font-bold mb-2">Ready to train?</h2>
-            <p className="text-primary-foreground/80 mb-6">Start an empty session or pick a routine.</p>
+            <p className="text-white/80 mb-6">Start an empty session or pick a routine.</p>
             <Button 
               variant="secondary" 
-              className="w-full font-semibold text-primary"
+              className="w-full font-semibold text-orange-600"
               onClick={() => handleStartWorkout()}
               disabled={createWorkout.isPending}
+              data-testid="button-quick-start"
             >
               {createWorkout.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Quick Start (Empty)
@@ -76,14 +94,15 @@ export default function WorkoutPage() {
               <Button 
                 key={routine.id}
                 variant="outline"
-                className="h-auto py-4 px-4 justify-between group hover:border-primary/50 transition-all"
+                className="h-auto py-4 px-4 justify-between group hover:border-orange-500/50 transition-all"
                 onClick={() => handleStartWorkout(routine.id)}
+                data-testid={`button-routine-${routine.id}`}
               >
                 <div className="flex flex-col items-start">
                   <span className="font-semibold text-base">{routine.name}</span>
                   <span className="text-xs text-muted-foreground font-normal">{routine.exercises?.length || 0} exercises</span>
                 </div>
-                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
+                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-orange-500 transition-colors" />
               </Button>
             ))}
             {routines?.length === 0 && (
@@ -101,21 +120,24 @@ export default function WorkoutPage() {
 
 function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => void }) {
   const { data: workout, isLoading } = useWorkout(id);
-  const finishWorkout = useFinishWorkout();
+  const updateStatus = useUpdateWorkoutStatus();
   const addExerciseMutation = useAddWorkoutExercise();
   const { data: allExercises } = useExercises();
   const [isAddExerciseOpen, setIsAddExerciseOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<Category>("exercises");
   const { toast } = useToast();
   const [duration, setDuration] = useState(0);
 
+  const status = workout?.status || "idle";
+
   useEffect(() => {
-    if (workout?.startTime) {
+    if (workout?.startTime && status === "active") {
       const interval = setInterval(() => {
         setDuration(Math.floor((new Date().getTime() - new Date(workout.startTime).getTime()) / 1000));
       }, 1000);
       return () => clearInterval(interval);
     }
-  }, [workout?.startTime]);
+  }, [workout?.startTime, status]);
 
   const formatDuration = (seconds: number) => {
     const h = Math.floor(seconds / 3600);
@@ -124,9 +146,36 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
     return `${h > 0 ? h + ':' : ''}${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
+  const handleStart = async () => {
+    try {
+      await updateStatus.mutateAsync({ id, status: "active" });
+      toast({ title: "Workout Started!", description: "Let's go!" });
+    } catch {
+      toast({ title: "Error", description: "Failed to start workout.", variant: "destructive" });
+    }
+  };
+
+  const handlePause = async () => {
+    try {
+      await updateStatus.mutateAsync({ id, status: "paused" });
+      toast({ title: "Workout Paused", description: "Take a break." });
+    } catch {
+      toast({ title: "Error", description: "Failed to pause workout.", variant: "destructive" });
+    }
+  };
+
+  const handleResume = async () => {
+    try {
+      await updateStatus.mutateAsync({ id, status: "active" });
+      toast({ title: "Workout Resumed!", description: "Keep going!" });
+    } catch {
+      toast({ title: "Error", description: "Failed to resume workout.", variant: "destructive" });
+    }
+  };
+
   const handleFinish = async () => {
     try {
-      await finishWorkout.mutateAsync({ id });
+      await updateStatus.mutateAsync({ id, status: "completed", endTime: new Date().toISOString() });
       toast({ title: "Workout Complete!", description: "Great job on your session." });
       onFinish();
     } catch {
@@ -139,7 +188,8 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
       await addExerciseMutation.mutateAsync({
         sessionId: id,
         exerciseId,
-        order: (workout?.exercises?.length || 0) + 1
+        order: (workout?.exercises?.length || 0) + 1,
+        category: selectedCategory,
       });
       setIsAddExerciseOpen(false);
     } catch {
@@ -147,32 +197,123 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
     }
   };
 
-  if (isLoading || !workout) return <div className="h-screen flex items-center justify-center"><Loader2 className="w-10 h-10 animate-spin text-primary" /></div>;
+  if (isLoading || !workout) return <div className="h-screen flex items-center justify-center"><Loader2 className="w-10 h-10 animate-spin text-orange-500" /></div>;
+
+  // Group exercises by category
+  const exercisesByCategory = CATEGORIES.reduce((acc, cat) => {
+    acc[cat] = workout.exercises?.filter((e: any) => (e.category || "exercises") === cat) || [];
+    return acc;
+  }, {} as Record<Category, any[]>);
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border/40 px-4 py-3 flex justify-between items-center">
-        <div>
-          <h1 className="font-bold font-display text-lg">{workout.routine?.name || "Workout Session"}</h1>
-          <div className="flex items-center text-xs text-muted-foreground font-mono">
-             <Clock className="w-3 h-3 mr-1" />
-             {formatDuration(duration)}
+      <header className="sticky top-0 z-40 bg-white/80 dark:bg-card/80 backdrop-blur-md border-b border-border/40 px-4 py-3">
+        <div className="flex justify-between items-center mb-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center">
+                <span className="text-white font-bold text-xs">FL</span>
+              </div>
+              <h1 className="font-bold font-display text-lg">{workout.routine?.name || "Workout Session"}</h1>
+            </div>
+            <div className="flex items-center text-xs text-muted-foreground font-mono mt-1">
+              <Clock className="w-3 h-3 mr-1" />
+              {formatDuration(duration)}
+              <span className={cn("ml-2 px-2 py-0.5 rounded-full text-xs font-medium", {
+                "bg-muted text-muted-foreground": status === "idle",
+                "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400": status === "active",
+                "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400": status === "paused",
+                "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400": status === "completed",
+              })}>
+                {status.charAt(0).toUpperCase() + status.slice(1)}
+              </span>
+            </div>
           </div>
         </div>
-        <Button onClick={handleFinish} disabled={finishWorkout.isPending} size="sm">
-          {finishWorkout.isPending ? "Saving..." : "Finish"}
-        </Button>
+        <div className="flex gap-2">
+          {status === "idle" && (
+            <Button onClick={handleStart} disabled={updateStatus.isPending} className="flex-1 bg-green-600 hover:bg-green-700" data-testid="button-start-workout">
+              <Play className="w-4 h-4 mr-2" /> Start Workout
+            </Button>
+          )}
+          {status === "active" && (
+            <>
+              <Button onClick={handlePause} disabled={updateStatus.isPending} variant="outline" className="flex-1" data-testid="button-pause-workout">
+                <Pause className="w-4 h-4 mr-2" /> Pause
+              </Button>
+              <Button onClick={handleFinish} disabled={updateStatus.isPending} className="flex-1 bg-orange-500 hover:bg-orange-600" data-testid="button-finish-workout">
+                <CheckCircle className="w-4 h-4 mr-2" /> Finish
+              </Button>
+            </>
+          )}
+          {status === "paused" && (
+            <>
+              <Button onClick={handleResume} disabled={updateStatus.isPending} className="flex-1 bg-green-600 hover:bg-green-700" data-testid="button-resume-workout">
+                <Play className="w-4 h-4 mr-2" /> Resume
+              </Button>
+              <Button onClick={handleFinish} disabled={updateStatus.isPending} className="flex-1 bg-orange-500 hover:bg-orange-600" data-testid="button-finish-workout">
+                <CheckCircle className="w-4 h-4 mr-2" /> Finish
+              </Button>
+            </>
+          )}
+        </div>
       </header>
 
       <main className="p-4 space-y-6">
-        {workout.exercises?.map((exercise: any) => (
-          <WorkoutExerciseCard key={exercise.id} exercise={exercise} />
-        ))}
+        {CATEGORIES.map((category) => {
+          const exercises = exercisesByCategory[category];
+          if (exercises.length === 0) return null;
+
+          // Group by groupId for supersets/circuits
+          const groups: { groupId: string | null; groupType: string | null; items: any[] }[] = [];
+          exercises.forEach((ex: any) => {
+            const lastGroup = groups[groups.length - 1];
+            if (ex.groupId && lastGroup?.groupId === ex.groupId) {
+              lastGroup.items.push(ex);
+            } else {
+              groups.push({ groupId: ex.groupId, groupType: ex.groupType, items: [ex] });
+            }
+          });
+
+          return (
+            <div key={category}>
+              <h2 className={cn("text-sm font-bold uppercase tracking-wider mb-3", CATEGORY_COLORS[category])}>
+                {CATEGORY_LABELS[category]}
+              </h2>
+              <div className="space-y-4">
+                {groups.map((group, idx) => (
+                  <div 
+                    key={idx} 
+                    className={cn("rounded-lg overflow-hidden", {
+                      "group-superset p-2": group.groupType === "superset",
+                      "group-circuit p-2": group.groupType === "circuit",
+                    })}
+                  >
+                    {group.groupType && group.groupType !== "regular" && (
+                      <div className="flex items-center gap-2 mb-2 px-2">
+                        <Link className="w-3 h-3" />
+                        <span className="text-xs font-semibold uppercase tracking-wide">
+                          {group.groupType === "superset" ? "Superset" : "Circuit"}
+                        </span>
+                      </div>
+                    )}
+                    <div className="space-y-3">
+                      {group.items.map((exercise: any) => (
+                        <WorkoutExerciseCard key={exercise.id} exercise={exercise} category={category} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
         
         <Button 
           variant="outline" 
-          className="w-full py-6 border-dashed border-2 hover:border-primary hover:text-primary"
+          className="w-full py-6 border-dashed border-2 hover:border-orange-500 hover:text-orange-500"
           onClick={() => setIsAddExerciseOpen(true)}
+          data-testid="button-add-exercise"
         >
           <Plus className="mr-2 h-4 w-4" /> Add Exercise
         </Button>
@@ -183,6 +324,18 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
           <DialogHeader className="px-4 py-3 border-b">
             <DialogTitle>Select Exercise</DialogTitle>
           </DialogHeader>
+          <div className="px-4 py-2 border-b">
+            <Select value={selectedCategory} onValueChange={(v) => setSelectedCategory(v as Category)}>
+              <SelectTrigger className="w-full" data-testid="select-category">
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                {CATEGORIES.map((cat) => (
+                  <SelectItem key={cat} value={cat}>{CATEGORY_LABELS[cat]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <ScrollArea className="flex-1 p-4">
             <div className="space-y-2">
               {allExercises?.map((ex) => (
@@ -191,6 +344,7 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
                   variant="ghost" 
                   className="w-full justify-start h-auto py-3 px-2"
                   onClick={() => handleAddExercise(ex.id)}
+                  data-testid={`button-select-exercise-${ex.id}`}
                 >
                    <div className="w-10 h-10 rounded bg-secondary mr-3 flex items-center justify-center overflow-hidden shrink-0">
                       {ex.thumbnailUrl ? (
@@ -213,9 +367,8 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
   );
 }
 
-function WorkoutExerciseCard({ exercise }: { exercise: any }) {
+function WorkoutExerciseCard({ exercise, category }: { exercise: any; category: Category }) {
   const addSet = useAddSet();
-  const deleteSet = useDeleteSet();
   const deleteExercise = useDeleteWorkoutExercise();
 
   const handleAddSet = () => {
@@ -228,39 +381,57 @@ function WorkoutExerciseCard({ exercise }: { exercise: any }) {
     });
   };
 
+  const categoryBorderClass = `category-${category}`;
+
   return (
-    <Card className="overflow-hidden border-border/60 shadow-sm">
-      <div className="bg-secondary/30 px-4 py-3 flex justify-between items-center border-b border-border/40">
-        <h3 className="font-semibold font-display">{exercise.exercise.name}</h3>
+    <Card className={cn("overflow-hidden border-border/60 shadow-sm", categoryBorderClass)}>
+      <div className="bg-secondary/30 dark:bg-secondary/20 px-4 py-3 flex justify-between items-center border-b border-border/40">
+        <div className="flex items-center gap-3">
+          {exercise.exercise.thumbnailUrl && (
+            <div className="w-8 h-8 rounded overflow-hidden shrink-0">
+              <img src={exercise.exercise.thumbnailUrl} alt="" className="w-full h-full object-cover" />
+            </div>
+          )}
+          <div>
+            <h3 className="font-semibold font-display">{exercise.exercise.name}</h3>
+            {exercise.exercise.videoUrl && (
+              <a href={exercise.exercise.videoUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-orange-500 hover:underline flex items-center gap-1">
+                <Play className="w-3 h-3" /> Watch video
+              </a>
+            )}
+          </div>
+        </div>
         <Button 
           variant="ghost" 
           size="icon" 
           className="h-6 w-6 text-muted-foreground hover:text-destructive"
           onClick={() => deleteExercise.mutate(exercise.id)}
+          data-testid={`button-delete-exercise-${exercise.id}`}
         >
           <X className="w-4 h-4" />
         </Button>
       </div>
       <CardContent className="p-0">
-        <div className="grid grid-cols-10 gap-2 px-4 py-2 text-xs font-medium text-muted-foreground text-center bg-muted/10">
+        <div className="grid grid-cols-12 gap-1 px-4 py-2 text-xs font-medium text-muted-foreground text-center bg-muted/10">
           <div className="col-span-1">Set</div>
           <div className="col-span-3">kg</div>
           <div className="col-span-3">Reps</div>
           <div className="col-span-2">RPE</div>
-          <div className="col-span-1"></div>
+          <div className="col-span-3"></div>
         </div>
         <div className="divide-y divide-border/30">
           {exercise.sets?.sort((a: any, b: any) => a.setNumber - b.setNumber).map((set: any, idx: number) => (
-            <SetRow key={set.id} set={set} index={idx + 1} onDelete={() => deleteSet.mutate(set.id)} />
+            <SetRow key={set.id} set={set} index={idx + 1} />
           ))}
         </div>
         <div className="p-2">
           <Button 
             variant="ghost" 
             size="sm" 
-            className="w-full text-primary hover:text-primary hover:bg-primary/5 text-xs font-semibold h-8"
+            className="w-full text-orange-500 hover:text-orange-500 hover:bg-orange-500/5 text-xs font-semibold h-8"
             onClick={handleAddSet}
             disabled={addSet.isPending}
+            data-testid={`button-add-set-${exercise.id}`}
           >
             <Plus className="w-3 h-3 mr-1" /> Add Set
           </Button>
@@ -270,22 +441,27 @@ function WorkoutExerciseCard({ exercise }: { exercise: any }) {
   );
 }
 
-function SetRow({ set, index, onDelete }: { set: any, index: number, onDelete: () => void }) {
+function SetRow({ set, index }: { set: any, index: number }) {
   const updateSet = useUpdateSet();
+  const deleteSet = useDeleteSet();
+  const duplicateSet = useDuplicateSet();
   const [weight, setWeight] = useState(set.weight || 0);
   const [reps, setReps] = useState(set.reps || 0);
   const [rpe, setRpe] = useState(set.rpe || 0);
 
-  // Debounce updates could be better, but onBlur works for now
   const handleUpdate = () => {
     if (weight !== set.weight || reps !== set.reps || rpe !== set.rpe) {
       updateSet.mutate({ id: set.id, weight: Number(weight), reps: Number(reps), rpe: Number(rpe) });
     }
   };
 
+  const handleDuplicate = () => {
+    duplicateSet.mutate(set.id);
+  };
+
   return (
-    <div className="grid grid-cols-10 gap-2 px-4 py-2 items-center text-sm relative group">
-      <div className="col-span-1 text-center font-mono text-muted-foreground bg-secondary/50 rounded w-6 h-6 flex items-center justify-center mx-auto text-xs">{index}</div>
+    <div className="grid grid-cols-12 gap-1 px-4 py-2 items-center text-sm relative group">
+      <div className="col-span-1 text-center font-mono text-muted-foreground bg-secondary/50 dark:bg-secondary/30 rounded w-6 h-6 flex items-center justify-center mx-auto text-xs">{index}</div>
       <div className="col-span-3">
         <Input 
           type="number" 
@@ -293,6 +469,7 @@ function SetRow({ set, index, onDelete }: { set: any, index: number, onDelete: (
           value={weight} 
           onChange={(e) => setWeight(e.target.value)} 
           onBlur={handleUpdate}
+          data-testid={`input-weight-${set.id}`}
         />
       </div>
       <div className="col-span-3">
@@ -302,6 +479,7 @@ function SetRow({ set, index, onDelete }: { set: any, index: number, onDelete: (
           value={reps} 
           onChange={(e) => setReps(e.target.value)} 
           onBlur={handleUpdate}
+          data-testid={`input-reps-${set.id}`}
         />
       </div>
       <div className="col-span-2">
@@ -311,10 +489,27 @@ function SetRow({ set, index, onDelete }: { set: any, index: number, onDelete: (
           value={rpe} 
           onChange={(e) => setRpe(e.target.value)} 
           onBlur={handleUpdate}
+          data-testid={`input-rpe-${set.id}`}
         />
       </div>
-      <div className="col-span-1 flex justify-center">
-         <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground/50 hover:text-destructive" onClick={onDelete}>
+      <div className="col-span-3 flex justify-center gap-1">
+         <Button 
+           variant="ghost" 
+           size="icon" 
+           className="h-6 w-6 text-muted-foreground/50 hover:text-orange-500" 
+           onClick={handleDuplicate}
+           disabled={duplicateSet.isPending}
+           data-testid={`button-duplicate-set-${set.id}`}
+         >
+           <Copy className="w-3 h-3" />
+         </Button>
+         <Button 
+           variant="ghost" 
+           size="icon" 
+           className="h-6 w-6 text-muted-foreground/50 hover:text-destructive" 
+           onClick={() => deleteSet.mutate(set.id)}
+           data-testid={`button-delete-set-${set.id}`}
+         >
            <Trash2 className="w-3 h-3" />
          </Button>
       </div>

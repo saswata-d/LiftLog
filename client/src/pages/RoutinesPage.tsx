@@ -30,27 +30,27 @@ export default function RoutinesPage() {
     <Layout 
       title="Routines" 
       action={
-        <Button onClick={() => setIsCreateOpen(true)} size="icon" className="rounded-full h-10 w-10 shadow-lg shadow-primary/20">
+        <Button onClick={() => setIsCreateOpen(true)} size="icon" className="rounded-full h-10 w-10 shadow-lg shadow-orange-500/20 bg-orange-500 hover:bg-orange-600" data-testid="button-add-routine">
           <Plus className="w-5 h-5" />
         </Button>
       }
     >
       {isLoading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+        <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-orange-500" /></div>
       ) : (
         <div className="space-y-4">
           {routines?.map((routine: any) => (
-            <Card key={routine.id} className="group card-hover border-border/50">
-              <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+            <Card key={routine.id} className="group card-hover border-border/50 bg-white dark:bg-card" data-testid={`card-routine-${routine.id}`}>
+              <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0 gap-2">
                 <CardTitle className="text-lg font-display">{routine.name}</CardTitle>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2" data-testid={`button-menu-${routine.id}`}>
                       <MoreVertical className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(routine.id)}>
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(routine.id)} data-testid={`button-delete-routine-${routine.id}`}>
                       <Trash2 className="mr-2 h-4 w-4" /> Delete
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -61,7 +61,7 @@ export default function RoutinesPage() {
                 <div className="space-y-1">
                   {routine.exercises?.slice(0, 3).map((ex: any) => (
                     <div key={ex.id} className="flex items-center text-sm">
-                      <Dumbbell className="w-3 h-3 mr-2 text-primary/70" />
+                      <Dumbbell className="w-3 h-3 mr-2 text-orange-500/70" />
                       <span className="truncate">{ex.exercise.name}</span>
                       <span className="ml-auto text-xs text-muted-foreground">{ex.defaultSets} sets</span>
                     </div>
@@ -72,7 +72,7 @@ export default function RoutinesPage() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-border/30 flex justify-between items-center">
                    <span className="text-xs text-muted-foreground font-medium">{routine.exercises?.length || 0} exercises</span>
-                   <Button size="sm" variant="ghost" className="h-7 text-xs text-primary hover:text-primary/80 pr-0">
+                   <Button size="sm" variant="ghost" className="h-7 text-xs text-orange-500 hover:text-orange-600 pr-0">
                      Start Workout <ChevronRight className="w-3 h-3 ml-1" />
                    </Button>
                 </div>
@@ -82,7 +82,7 @@ export default function RoutinesPage() {
           {routines?.length === 0 && (
             <div className="text-center py-12 text-muted-foreground">
               <p>No routines yet.</p>
-              <Button variant="link" onClick={() => setIsCreateOpen(true)}>Create your first routine</Button>
+              <Button variant="link" onClick={() => setIsCreateOpen(true)} className="text-orange-500">Create your first routine</Button>
             </div>
           )}
         </div>
@@ -103,7 +103,7 @@ function CreateRoutineDialog({ open, onOpenChange }: { open: boolean, onOpenChan
 
   const onSubmit = async (data: InsertRoutine) => {
     try {
-      await createMutation.mutateAsync({ ...data, exercises: [] }); // TODO: Add exercise selection flow
+      await createMutation.mutateAsync({ ...data, exercises: [] });
       toast({ title: "Created", description: "Routine created. Edit it to add exercises." });
       onOpenChange(false);
       form.reset();
@@ -126,7 +126,7 @@ function CreateRoutineDialog({ open, onOpenChange }: { open: boolean, onOpenChan
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Name</FormLabel>
-                  <FormControl><Input placeholder="e.g. Push Day" {...field} /></FormControl>
+                  <FormControl><Input placeholder="e.g. Push Day" {...field} data-testid="input-routine-name" /></FormControl>
                   <FormMessage />
                 </FormItem>
               )}
@@ -137,13 +137,13 @@ function CreateRoutineDialog({ open, onOpenChange }: { open: boolean, onOpenChan
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Description (Optional)</FormLabel>
-                  <FormControl><Input placeholder="Focus on chest and triceps" {...field} value={field.value || ""} /></FormControl>
+                  <FormControl><Input placeholder="Focus on chest and triceps" {...field} value={field.value || ""} data-testid="input-routine-description" /></FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
             <DialogFooter>
-              <Button type="submit" disabled={createMutation.isPending}>
+              <Button type="submit" disabled={createMutation.isPending} className="bg-orange-500 hover:bg-orange-600" data-testid="button-create-routine">
                 {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Create Routine
               </Button>
