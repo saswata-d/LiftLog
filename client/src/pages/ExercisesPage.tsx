@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Search, Loader2, Video, Upload, FileJson } from "lucide-react";
+import { Plus, Search, Loader2, Video, Upload, FileJson, Link } from "lucide-react";
 import { useExercises, useCreateExercise, useUpdateExercise, useDeleteExercise } from "@/hooks/use-exercises";
 import { insertExerciseSchema, type Exercise, type InsertExercise } from "@shared/schema";
 import { Layout } from "@/components/Layout";
@@ -106,11 +106,37 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [jsonText, setJsonText] = useState("");
+  const [urlText, setUrlText] = useState("");
+  const [isLoadingUrl, setIsLoadingUrl] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const transformExternalFormat = (exercises: any[]): any[] => {
+    return exercises.map(ex => {
+      if (ex.primaryMuscles) {
+        const muscleGroup = Array.isArray(ex.primaryMuscles) && ex.primaryMuscles.length > 0
+          ? ex.primaryMuscles[0].charAt(0).toUpperCase() + ex.primaryMuscles[0].slice(1)
+          : "";
+        const equipment = ex.equipment === "body only" ? "Bodyweight" 
+          : ex.equipment ? ex.equipment.charAt(0).toUpperCase() + ex.equipment.slice(1) 
+          : "";
+        const notes = Array.isArray(ex.instructions) ? ex.instructions.join(" ").slice(0, 500) : "";
+        return {
+          name: ex.name,
+          muscleGroup,
+          equipment,
+          notes: notes || null,
+          thumbnailUrl: null,
+          videoUrl: null,
+        };
+      }
+      return ex;
+    });
+  };
 
   const importMutation = useMutation({
     mutationFn: async (exercises: any[]) => {
-      const res = await apiRequest("POST", "/api/exercises/import", { exercises });
+      const transformed = transformExternalFormat(exercises);
+      const res = await apiRequest("POST", "/api/exercises/import", { exercises: transformed });
       return res.json();
     },
     onSuccess: (data) => {
@@ -120,12 +146,33 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
         description: `Imported ${data.imported} exercises. ${data.skipped > 0 ? `${data.skipped} duplicates skipped.` : ""}` 
       });
       setJsonText("");
+      setUrlText("");
       onOpenChange(false);
     },
     onError: () => {
       toast({ title: "Import Failed", description: "Could not import exercises. Check your data format.", variant: "destructive" });
     }
   });
+
+  const handleUrlImport = async () => {
+    if (!urlText.trim()) return;
+    setIsLoadingUrl(true);
+    try {
+      const res = await fetch(urlText.trim());
+      if (!res.ok) throw new Error("Failed to fetch");
+      const data = await res.json();
+      const exercises = Array.isArray(data) ? data : data.exercises;
+      if (Array.isArray(exercises)) {
+        importMutation.mutate(exercises);
+      } else {
+        toast({ title: "Invalid Format", description: "Expected an array of exercises.", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Fetch Error", description: "Could not fetch data from URL.", variant: "destructive" });
+    } finally {
+      setIsLoadingUrl(false);
+    }
+  };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -240,6 +287,33 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
               <span className="w-full border-t" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-background px-2 text-muted-foreground">Or import from URL</span>
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <Input
+              placeholder="https://example.com/exercises.json"
+              value={urlText}
+              onChange={(e) => setUrlText(e.target.value)}
+              className="flex-1"
+              data-testid="input-url"
+            />
+            <Button 
+              onClick={handleUrlImport} 
+              disabled={!urlText.trim() || isLoadingUrl || importMutation.isPending}
+              className="bg-orange-500 hover:bg-orange-600"
+              data-testid="button-import-url"
+            >
+              {isLoadingUrl ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link className="w-4 h-4" />}
+            </Button>
+          </div>
+
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
               <span className="bg-background px-2 text-muted-foreground">Or paste JSON</span>
             </div>
           </div>
@@ -248,7 +322,7 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
             placeholder='[{"name": "Lat Pulldown", "muscleGroup": "Back", "equipment": "Cable"}]'
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
-            className="min-h-[120px] font-mono text-sm"
+            className="min-h-[100px] font-mono text-sm"
             data-testid="textarea-json-input"
           />
         </div>
@@ -262,7 +336,7 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
             data-testid="button-import-json"
           >
             {importMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-            Import from JSON
+            Import JSON
           </Button>
         </DialogFooter>
       </DialogContent>
