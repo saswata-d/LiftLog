@@ -1,18 +1,30 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
 import { useRoutines } from "@/hooks/use-routines";
 import { useCreateWorkout, useWorkout, useUpdateWorkoutStatus, useAddSet, useUpdateSet, useDeleteSet, useAddWorkoutExercise, useDeleteWorkoutExercise, useDuplicateSet } from "@/hooks/use-workouts";
-import { useExercises } from "@/hooks/use-exercises";
+import { useExercises, useCreateExercise } from "@/hooks/use-exercises";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, Plus, Clock, Trash2, Dumbbell, ChevronRight, X, Play, Pause, CheckCircle, Copy, Link } from "lucide-react";
+import { Loader2, Plus, Clock, Trash2, Dumbbell, ChevronRight, X, Play, Pause, CheckCircle, Copy, Link, Search, PlusCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+
+function fuzzyMatch(text: string, query: string): boolean {
+  const lowerText = text.toLowerCase();
+  const lowerQuery = query.toLowerCase();
+  if (lowerText.includes(lowerQuery)) return true;
+  let queryIdx = 0;
+  for (const char of lowerText) {
+    if (char === lowerQuery[queryIdx]) queryIdx++;
+    if (queryIdx === lowerQuery.length) return true;
+  }
+  return false;
+}
 
 const CATEGORIES = ["warmups", "stretching", "exercises", "cardio", "cooldown"] as const;
 type Category = typeof CATEGORIES[number];
@@ -108,7 +120,7 @@ export default function WorkoutPage() {
             {routines?.length === 0 && (
               <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-xl">
                 <p>No routines found.</p>
-                <Button variant="link" onClick={() => setLocation("/routines")}>Create one in Routines tab</Button>
+                <Button variant="ghost" onClick={() => setLocation("/routines")} className="text-orange-500 underline">Create one in Routines tab</Button>
               </div>
             )}
           </div>
@@ -122,11 +134,52 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
   const { data: workout, isLoading } = useWorkout(id);
   const updateStatus = useUpdateWorkoutStatus();
   const addExerciseMutation = useAddWorkoutExercise();
+  const createExerciseMutation = useCreateExercise();
   const { data: allExercises } = useExercises();
   const [isAddExerciseOpen, setIsAddExerciseOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<Category>("exercises");
+  const [exerciseSearch, setExerciseSearch] = useState("");
+  const [isCreatingExercise, setIsCreatingExercise] = useState(false);
+  const [newExerciseName, setNewExerciseName] = useState("");
+  const [newExerciseMuscle, setNewExerciseMuscle] = useState("");
+  const [newExerciseEquipment, setNewExerciseEquipment] = useState("");
   const { toast } = useToast();
   const [duration, setDuration] = useState(0);
+
+  const filteredExercises = useMemo(() => {
+    if (!allExercises) return [];
+    if (!exerciseSearch.trim()) return allExercises;
+    return allExercises.filter(ex => 
+      fuzzyMatch(ex.name, exerciseSearch) || 
+      fuzzyMatch(ex.muscleGroup || "", exerciseSearch) ||
+      fuzzyMatch(ex.equipment || "", exerciseSearch)
+    );
+  }, [allExercises, exerciseSearch]);
+
+  const handleCreateAndAdd = async () => {
+    if (!newExerciseName.trim()) return;
+    try {
+      const newEx = await createExerciseMutation.mutateAsync({
+        name: newExerciseName,
+        muscleGroup: newExerciseMuscle || null,
+        equipment: newExerciseEquipment || null,
+      });
+      await addExerciseMutation.mutateAsync({
+        sessionId: id,
+        exerciseId: newEx.id,
+        order: (workout?.exercises?.length || 0) + 1,
+        category: selectedCategory,
+      });
+      setIsCreatingExercise(false);
+      setNewExerciseName("");
+      setNewExerciseMuscle("");
+      setNewExerciseEquipment("");
+      setIsAddExerciseOpen(false);
+      toast({ title: "Added", description: `${newEx.name} added to workout.` });
+    } catch {
+      toast({ title: "Error", description: "Could not create exercise.", variant: "destructive" });
+    }
+  };
 
   const status = workout?.status || "idle";
 
@@ -319,48 +372,137 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
         </Button>
       </main>
 
-      <Dialog open={isAddExerciseOpen} onOpenChange={setIsAddExerciseOpen}>
+      <Dialog open={isAddExerciseOpen} onOpenChange={(open) => {
+        setIsAddExerciseOpen(open);
+        if (!open) {
+          setExerciseSearch("");
+          setIsCreatingExercise(false);
+        }
+      }}>
         <DialogContent className="h-[80vh] flex flex-col p-0 gap-0">
           <DialogHeader className="px-4 py-3 border-b">
-            <DialogTitle>Select Exercise</DialogTitle>
+            <DialogTitle>{isCreatingExercise ? "Create New Exercise" : "Select Exercise"}</DialogTitle>
           </DialogHeader>
-          <div className="px-4 py-2 border-b">
-            <Select value={selectedCategory} onValueChange={(v) => setSelectedCategory(v as Category)}>
-              <SelectTrigger className="w-full" data-testid="select-category">
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                {CATEGORIES.map((cat) => (
-                  <SelectItem key={cat} value={cat}>{CATEGORY_LABELS[cat]}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <ScrollArea className="flex-1 p-4">
-            <div className="space-y-2">
-              {allExercises?.map((ex) => (
+          
+          {isCreatingExercise ? (
+            <div className="p-4 space-y-4">
+              <Input
+                placeholder="Exercise name *"
+                value={newExerciseName}
+                onChange={(e) => setNewExerciseName(e.target.value)}
+                data-testid="input-new-exercise-name"
+              />
+              <Input
+                placeholder="Muscle group (e.g., Chest, Back, Legs)"
+                value={newExerciseMuscle}
+                onChange={(e) => setNewExerciseMuscle(e.target.value)}
+                data-testid="input-new-exercise-muscle"
+              />
+              <Input
+                placeholder="Equipment (e.g., Barbell, Dumbbell)"
+                value={newExerciseEquipment}
+                onChange={(e) => setNewExerciseEquipment(e.target.value)}
+                data-testid="input-new-exercise-equipment"
+              />
+              <Select value={selectedCategory} onValueChange={(v) => setSelectedCategory(v as Category)}>
+                <SelectTrigger className="w-full" data-testid="select-new-exercise-category">
+                  <SelectValue placeholder="Category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((cat) => (
+                    <SelectItem key={cat} value={cat}>{CATEGORY_LABELS[cat]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <DialogFooter className="gap-2 pt-2">
+                <Button variant="outline" onClick={() => setIsCreatingExercise(false)}>Back</Button>
                 <Button 
-                  key={ex.id} 
-                  variant="ghost" 
-                  className="w-full justify-start h-auto py-3 px-2"
-                  onClick={() => handleAddExercise(ex.id)}
-                  data-testid={`button-select-exercise-${ex.id}`}
+                  onClick={handleCreateAndAdd}
+                  disabled={!newExerciseName.trim() || createExerciseMutation.isPending}
+                  className="bg-orange-500 hover:bg-orange-600"
+                  data-testid="button-create-and-add"
                 >
-                   <div className="w-10 h-10 rounded bg-secondary mr-3 flex items-center justify-center overflow-hidden shrink-0">
-                      {ex.thumbnailUrl ? (
-                         <img src={ex.thumbnailUrl} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                         <span className="font-bold opacity-30">{ex.name[0]}</span>
-                      )}
-                   </div>
-                   <div className="text-left">
-                     <div className="font-semibold">{ex.name}</div>
-                     <div className="text-xs text-muted-foreground">{ex.muscleGroup}</div>
-                   </div>
+                  {createExerciseMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
+                  Create & Add
                 </Button>
-              ))}
+              </DialogFooter>
             </div>
-          </ScrollArea>
+          ) : (
+            <>
+              <div className="px-4 py-2 space-y-2 border-b">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search exercises..."
+                    value={exerciseSearch}
+                    onChange={(e) => setExerciseSearch(e.target.value)}
+                    className="pl-9"
+                    data-testid="input-search-workout-exercises"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Select value={selectedCategory} onValueChange={(v) => setSelectedCategory(v as Category)}>
+                    <SelectTrigger className="flex-1" data-testid="select-category">
+                      <SelectValue placeholder="Category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORIES.map((cat) => (
+                        <SelectItem key={cat} value={cat}>{CATEGORY_LABELS[cat]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => setIsCreatingExercise(true)}
+                    className="shrink-0"
+                    data-testid="button-create-new-exercise"
+                  >
+                    <PlusCircle className="w-4 h-4 mr-2" /> New
+                  </Button>
+                </div>
+              </div>
+              <ScrollArea className="flex-1 p-4">
+                <div className="space-y-2">
+                  {filteredExercises.length === 0 && exerciseSearch && (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <p className="mb-2">No exercises found for "{exerciseSearch}"</p>
+                      <Button 
+                        variant="outline" 
+                        onClick={() => {
+                          setNewExerciseName(exerciseSearch);
+                          setIsCreatingExercise(true);
+                        }}
+                        data-testid="button-create-from-search"
+                      >
+                        <PlusCircle className="w-4 h-4 mr-2" /> Create "{exerciseSearch}"
+                      </Button>
+                    </div>
+                  )}
+                  {filteredExercises.map((ex) => (
+                    <Button 
+                      key={ex.id} 
+                      variant="ghost" 
+                      className="w-full justify-start h-auto py-3 px-2"
+                      onClick={() => handleAddExercise(ex.id)}
+                      data-testid={`button-select-exercise-${ex.id}`}
+                    >
+                       <div className="w-10 h-10 rounded bg-secondary mr-3 flex items-center justify-center overflow-hidden shrink-0">
+                          {ex.thumbnailUrl ? (
+                             <img src={ex.thumbnailUrl} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                             <span className="font-bold opacity-30">{ex.name[0]}</span>
+                          )}
+                       </div>
+                       <div className="text-left">
+                         <div className="font-semibold">{ex.name}</div>
+                         <div className="text-xs text-muted-foreground">{ex.muscleGroup} {ex.equipment && `• ${ex.equipment}`}</div>
+                       </div>
+                    </Button>
+                  ))}
+                </div>
+              </ScrollArea>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>
