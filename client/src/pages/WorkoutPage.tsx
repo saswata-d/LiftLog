@@ -4,6 +4,7 @@ import { useRoutines } from "@/hooks/use-routines";
 import { useCreateWorkout, useWorkout, useUpdateWorkoutStatus, useAddSet, useUpdateSet, useDeleteSet, useAddWorkoutExercise, useDeleteWorkoutExercise, useDuplicateSet } from "@/hooks/use-workouts";
 import { useExercises, useCreateExercise } from "@/hooks/use-exercises";
 import { Layout } from "@/components/Layout";
+import { Navigation } from "@/components/Navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -259,7 +260,7 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
   }, {} as Record<Category, any[]>);
 
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <div className="min-h-full bg-background pb-24" style={{ minHeight: 'calc(var(--vh, 1vh) * 100)' }}>
       <header className="sticky top-0 z-40 bg-white/80 dark:bg-card/80 backdrop-blur-md border-b border-border/40 px-4 py-3">
         <div className="flex justify-between items-center mb-2">
           <div>
@@ -505,6 +506,7 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
           )}
         </DialogContent>
       </Dialog>
+      <Navigation />
     </div>
   );
 }
