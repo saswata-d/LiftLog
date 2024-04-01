@@ -34,6 +34,7 @@ export const routineExercises = pgTable("routine_exercises", {
   notes: text("notes"),
   groupType: text("group_type"), // "regular", "superset", "circuit"
   groupId: text("group_id"), // To group exercises together
+  category: text("category").default("exercises").notNull(), // "warmups", "stretching", "exercises", "cardio", "cool down"
 });
 
 export const workoutSessions = pgTable("workout_sessions", {

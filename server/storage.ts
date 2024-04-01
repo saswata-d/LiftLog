@@ -167,6 +167,7 @@ export class DatabaseStorage implements IStorage {
                 notes: re.notes,
                 groupType: re.groupType,
                 groupId: re.groupId,
+                category: re.category,
             }).returning();
 
             if (re.defaultSets && re.defaultSets > 0) {
@@ -212,9 +213,8 @@ export class DatabaseStorage implements IStorage {
     const [existing] = await db.select().from(sets).where(eq(sets.id, id));
     if (!existing) return undefined;
 
-    // Find current max set number for this exercise
     const allSets = await db.select().from(sets).where(eq(sets.workoutExerciseId, existing.workoutExerciseId));
-    const nextNum = Math.max(...allSets.map(s => s.setNumber)) + 1;
+    const nextNum = Math.max(...allSets.map(s => s.setNumber), 0) + 1;
 
     const [newSet] = await db.insert(sets).values({
         workoutExerciseId: existing.workoutExerciseId,
