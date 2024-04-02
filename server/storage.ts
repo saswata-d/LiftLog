@@ -195,6 +195,11 @@ export class DatabaseStorage implements IStorage {
       const routine = await this.getRoutine(newSession.routineId);
       if (routine && routine.exercises.length > 0) {
         for (const re of routine.exercises) {
+            // Skip exercises that no longer exist (deleted from database)
+            if (!re.exercise) {
+              continue;
+            }
+            
             const [we] = await db.insert(workoutExercises).values({
                 sessionId: newSession.id,
                 exerciseId: re.exerciseId,
@@ -207,10 +212,20 @@ export class DatabaseStorage implements IStorage {
 
             if (re.defaultSets && re.defaultSets > 0) {
                  for(let i=1; i<=re.defaultSets; i++) {
+                     // Parse reps safely - non-numeric values like "AMRAP" become undefined
+                     // Use Number.isFinite to handle NaN, Infinity, and preserve 0
+                     let reps: number | undefined = undefined;
+                     if (re.defaultReps) {
+                       const parsed = parseInt(re.defaultReps, 10);
+                       if (Number.isFinite(parsed)) {
+                         reps = parsed;
+                       }
+                     }
+                     
                      await db.insert(sets).values({
                          workoutExerciseId: we.id,
                          setNumber: i,
-                         reps: re.defaultReps ? parseInt(re.defaultReps) : undefined,
+                         reps,
                      });
                  }
             }
