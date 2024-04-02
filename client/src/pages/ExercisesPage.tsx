@@ -120,12 +120,24 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
           : ex.equipment ? ex.equipment.charAt(0).toUpperCase() + ex.equipment.slice(1) 
           : "";
         const notes = Array.isArray(ex.instructions) ? ex.instructions.join(" ").slice(0, 500) : "";
+        
+        // Handle images array from free-exercise-db format
+        let thumbnailUrl = null;
+        if (ex.images && Array.isArray(ex.images) && ex.images.length > 0) {
+          // The images array contains filenames like "0.jpg", "1.jpg"
+          // Construct full URL using the exercise id/folder name
+          const exerciseId = ex.id || ex.name?.toLowerCase().replace(/[^a-z0-9]/g, '_');
+          if (exerciseId) {
+            thumbnailUrl = `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/${exerciseId}/${ex.images[0]}`;
+          }
+        }
+        
         return {
           name: ex.name,
           muscleGroup,
           equipment,
           notes: notes || null,
-          thumbnailUrl: null,
+          thumbnailUrl,
           videoUrl: null,
         };
       }
