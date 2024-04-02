@@ -29,7 +29,7 @@ export default function RoutinesPage() {
     try {
       const workout = await createWorkoutMutation.mutateAsync({ routineId });
       localStorage.setItem("activeWorkoutId", String(workout.id));
-      setLocation("/workout");
+      setLocation("/");
     } catch (error) {
       toast({ title: "Error", description: "Failed to start workout", variant: "destructive" });
     } finally {
