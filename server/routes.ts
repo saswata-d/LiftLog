@@ -52,6 +52,15 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  app.delete("/api/exercises/all", async (req, res) => {
+    try {
+      const count = await storage.deleteAllExercises();
+      res.json({ deleted: count });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to delete exercises" });
+    }
+  });
+
   app.post("/api/exercises/import", async (req, res) => {
     try {
       const { exercises: exerciseList } = req.body;

@@ -108,7 +108,23 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
   const [jsonText, setJsonText] = useState("");
   const [urlText, setUrlText] = useState("");
   const [isLoadingUrl, setIsLoadingUrl] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const deleteAllMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("DELETE", "/api/exercises/all");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/exercises"] });
+      toast({ title: "Deleted", description: `Removed ${data.deleted} exercises.` });
+      setShowDeleteConfirm(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete exercises.", variant: "destructive" });
+    }
+  });
 
   const transformExternalFormat = (exercises: any[]): any[] => {
     return exercises.map(ex => {
@@ -339,7 +355,16 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
           />
         </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="flex-col gap-2 sm:flex-row">
+          <Button 
+            variant="destructive" 
+            onClick={() => setShowDeleteConfirm(true)}
+            disabled={deleteAllMutation.isPending}
+            className="sm:mr-auto"
+            data-testid="button-delete-all-exercises"
+          >
+            Delete All Exercises
+          </Button>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button 
             onClick={handlePasteImport} 
@@ -352,6 +377,28 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete All Exercises?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete all exercises from your library. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => deleteAllMutation.mutate()}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete-all"
+            >
+              {deleteAllMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+              Delete All
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

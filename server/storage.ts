@@ -17,6 +17,7 @@ export interface IStorage {
   createExercise(exercise: InsertExercise): Promise<Exercise>;
   updateExercise(id: number, exercise: Partial<InsertExercise>): Promise<Exercise | undefined>;
   deleteExercise(id: number): Promise<void>;
+  deleteAllExercises(): Promise<number>;
   importExercises(exerciseList: InsertExercise[]): Promise<{ imported: number; skipped: number; exercises: Exercise[] }>;
 
   // Routines
@@ -66,6 +67,12 @@ export class DatabaseStorage implements IStorage {
 
   async deleteExercise(id: number): Promise<void> {
     await db.update(exercises).set({ archived: true }).where(eq(exercises.id, id));
+  }
+
+  async deleteAllExercises(): Promise<number> {
+    const allExercises = await db.select().from(exercises);
+    await db.delete(exercises);
+    return allExercises.length;
   }
 
   async importExercises(exerciseList: InsertExercise[]): Promise<{ imported: number; skipped: number; exercises: Exercise[] }> {
