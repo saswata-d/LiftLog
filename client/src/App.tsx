@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Loader2, Dumbbell } from "lucide-react";
+import { SiGoogle } from "react-icons/si";
 import ExercisesPage from "@/pages/ExercisesPage";
 import RoutinesPage from "@/pages/RoutinesPage";
 import WorkoutPage from "@/pages/WorkoutPage";
@@ -27,9 +28,12 @@ function LandingPage() {
         <Button 
           asChild
           size="lg"
-          className="bg-orange-500 hover:bg-orange-600 shadow-lg shadow-orange-500/30 px-8"
+          className="bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 shadow-lg px-8"
         >
-          <a href="/api/login" data-testid="button-login">Sign In to Get Started</a>
+          <a href="/api/login" data-testid="button-login" className="flex items-center gap-3">
+            <SiGoogle className="w-5 h-5" />
+            Sign in with Google
+          </a>
         </Button>
       </div>
       <footer className="p-4 text-center text-xs text-muted-foreground border-t">
