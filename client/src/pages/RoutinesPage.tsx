@@ -62,7 +62,7 @@ export default function RoutinesPage() {
                   {routine.exercises?.slice(0, 3).map((ex: any) => (
                     <div key={ex.id} className="flex items-center text-sm">
                       <Dumbbell className="w-3 h-3 mr-2 text-orange-500/70" />
-                      <span className="truncate">{ex.exercise.name}</span>
+                      <span className="truncate">{ex.exercise?.name || "Deleted exercise"}</span>
                       <span className="ml-auto text-xs text-muted-foreground">{ex.defaultSets} sets</span>
                     </div>
                   ))}
