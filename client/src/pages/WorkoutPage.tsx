@@ -266,7 +266,7 @@ function ActiveWorkoutSession({ id, onFinish }: { id: number, onFinish: () => vo
           <div>
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center">
-                <span className="text-white font-bold text-xs">FL</span>
+                <span className="text-white font-bold text-xs">LL</span>
               </div>
               <h1 className="font-bold font-display text-lg">{workout.routine?.name || "Workout Session"}</h1>
             </div>

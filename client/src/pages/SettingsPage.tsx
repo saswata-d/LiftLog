@@ -83,9 +83,9 @@ export default function SettingsPage() {
         <div className="text-center text-xs text-muted-foreground pt-8">
            <div className="flex items-center justify-center gap-2 mb-2">
              <div className="w-6 h-6 rounded bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center">
-               <span className="text-white font-bold text-xs">FL</span>
+               <span className="text-white font-bold text-xs">LL</span>
              </div>
-             <span className="font-bold">FitLedger</span>
+             <span className="font-bold">LiftLog</span>
            </div>
            <p>Version 1.0.0</p>
         </div>

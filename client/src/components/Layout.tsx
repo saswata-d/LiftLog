@@ -7,9 +7,9 @@ export function Layout({ children, title, action }: { children: ReactNode; title
       <header className="bg-white/80 dark:bg-card/80 backdrop-blur-md sticky top-0 z-40 border-b border-border/40 px-4 py-4 flex justify-between items-center gap-2">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center shadow-md shadow-orange-500/20">
-            <span className="text-white font-bold text-sm">FL</span>
+            <span className="text-white font-bold text-sm">LL</span>
           </div>
-          <h1 className="text-xl font-bold font-display tracking-tight text-foreground">{title || "FitLedger"}</h1>
+          <h1 className="text-xl font-bold font-display tracking-tight text-foreground">{title || "LiftLog"}</h1>
         </div>
         {action}
       </header>

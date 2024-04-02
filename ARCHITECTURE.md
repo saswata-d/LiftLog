@@ -1,8 +1,8 @@
-# FitLedger - Fitness Tracker Web App
+# LiftLog - Fitness Tracker Web App
 
 ## Overview
 
-FitLedger is a mobile-first fitness tracking web application designed for strength training. The app provides an exercise library with thumbnails, workout routine building, real-time workout logging with sets/reps/weight tracking, and data export capabilities (JSON/CSV). The goal is minimal friction during workouts - users should complete setup in under 2 minutes with minimal taps per set.
+LiftLog is a mobile-first fitness tracking web application designed for strength training. The app provides an exercise library with thumbnails, workout routine building, real-time workout logging with sets/reps/weight tracking, and data export capabilities (JSON/CSV). The goal is minimal friction during workouts - users should complete setup in under 2 minutes with minimal taps per set.
 
 ## User Preferences
 

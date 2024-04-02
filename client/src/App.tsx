@@ -20,7 +20,7 @@ function LandingPage() {
         <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center shadow-xl shadow-orange-500/30 mb-6">
           <Dumbbell className="w-10 h-10 text-white" />
         </div>
-        <h1 className="text-4xl font-bold font-display text-center mb-2">FitLedger</h1>
+        <h1 className="text-4xl font-bold font-display text-center mb-2">LiftLog</h1>
         <p className="text-muted-foreground text-center mb-8 max-w-sm">
           Track your strength training with minimal friction. Log sets, build routines, and see your progress.
         </p>
@@ -33,7 +33,7 @@ function LandingPage() {
         </Button>
       </div>
       <footer className="p-4 text-center text-xs text-muted-foreground border-t">
-        FitLedger - Your Personal Fitness Tracker
+        LiftLog - Your Personal Strength Training Tracker
       </footer>
     </div>
   );
