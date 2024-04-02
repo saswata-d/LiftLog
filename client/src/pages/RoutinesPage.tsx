@@ -1,4 +1,5 @@
 import { useRoutines, useCreateRoutine, useDeleteRoutine } from "@/hooks/use-routines";
+import { useCreateWorkout } from "@/hooks/use-workouts";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Plus, Dumbbell, MoreVertical, Trash2, Loader2, ChevronRight } from "lucide-react";
@@ -12,12 +13,29 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertRoutineSchema, type InsertRoutine } from "@shared/schema";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 export default function RoutinesPage() {
   const { data: routines, isLoading } = useRoutines();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [startingRoutineId, setStartingRoutineId] = useState<number | null>(null);
   const deleteMutation = useDeleteRoutine();
+  const createWorkoutMutation = useCreateWorkout();
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
+
+  const handleStartWorkout = async (routineId: number) => {
+    setStartingRoutineId(routineId);
+    try {
+      const workout = await createWorkoutMutation.mutateAsync({ routineId });
+      localStorage.setItem("activeWorkoutId", String(workout.id));
+      setLocation("/workout");
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to start workout", variant: "destructive" });
+    } finally {
+      setStartingRoutineId(null);
+    }
+  };
 
   const handleDelete = (id: number) => {
     deleteMutation.mutate(id, {
@@ -72,7 +90,17 @@ export default function RoutinesPage() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-border/30 flex justify-between items-center">
                    <span className="text-xs text-muted-foreground font-medium">{routine.exercises?.length || 0} exercises</span>
-                   <Button size="sm" variant="ghost" className="h-7 text-xs text-orange-500 hover:text-orange-600 pr-0">
+                   <Button 
+                     size="sm" 
+                     variant="ghost" 
+                     className="h-7 text-xs text-orange-500 hover:text-orange-600 pr-0"
+                     onClick={() => handleStartWorkout(routine.id)}
+                     disabled={startingRoutineId !== null}
+                     data-testid={`button-start-workout-${routine.id}`}
+                   >
+                     {startingRoutineId === routine.id ? (
+                       <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                     ) : null}
                      Start Workout <ChevronRight className="w-3 h-3 ml-1" />
                    </Button>
                 </div>
