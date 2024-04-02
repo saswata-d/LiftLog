@@ -13,8 +13,10 @@ export const exercises = pgTable("exercises", {
   muscleGroup: text("muscle_group"),
   equipment: text("equipment"),
   thumbnailUrl: text("thumbnail_url"),
-  videoUrl: text("video_url"), // Added for videos
+  thumbnailUrl2: text("thumbnail_url_2"),
+  videoUrl: text("video_url"),
   notes: text("notes"),
+  instructions: text("instructions"),
   archived: boolean("archived").default(false).notNull(),
 });
 
