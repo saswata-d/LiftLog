@@ -4,12 +4,17 @@ import { storage } from "./storage";
 import { api, errorSchemas } from "@shared/routes";
 import { z } from "zod";
 import { insertRoutineExerciseSchema } from "@shared/schema";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./auth";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   
+  // Setup auth first
+  await setupAuth(app);
+  registerAuthRoutes(app);
+
   // Exercises
   app.get(api.exercises.list.path, async (req, res) => {
     const exercises = await storage.getExercises();
