@@ -1,16 +1,13 @@
 import { Exercise } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Edit2, Trash2, Play } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Play } from "lucide-react";
 
 interface ExerciseCardProps {
   exercise: Exercise;
-  onEdit: (exercise: Exercise) => void;
-  onDelete: (id: number) => void;
 }
 
-export function ExerciseCard({ exercise, onEdit, onDelete }: ExerciseCardProps) {
+export function ExerciseCard({ exercise }: ExerciseCardProps) {
   return (
     <Card className="overflow-hidden card-hover group bg-white dark:bg-card border-border/50" data-testid={`card-exercise-${exercise.id}`}>
       <div className="aspect-video relative bg-muted/30">
@@ -44,26 +41,6 @@ export function ExerciseCard({ exercise, onEdit, onDelete }: ExerciseCardProps) 
           </a>
         )}
         
-        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-          <Button 
-            size="icon" 
-            variant="secondary" 
-            className="h-8 w-8 rounded-full bg-white/90 hover:bg-white text-foreground"
-            onClick={(e) => { e.stopPropagation(); onEdit(exercise); }}
-            data-testid={`button-edit-${exercise.id}`}
-          >
-            <Edit2 className="w-4 h-4" />
-          </Button>
-          <Button 
-            size="icon" 
-            variant="destructive" 
-            className="h-8 w-8 rounded-full"
-            onClick={(e) => { e.stopPropagation(); onDelete(exercise.id); }}
-            data-testid={`button-delete-${exercise.id}`}
-          >
-            <Trash2 className="w-4 h-4" />
-          </Button>
-        </div>
       </div>
       <CardContent className="p-3">
         <div className="flex flex-wrap gap-1 mt-1">

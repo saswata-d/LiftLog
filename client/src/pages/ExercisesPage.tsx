@@ -63,8 +63,6 @@ export default function ExercisesPage() {
             <ExerciseCard 
               key={exercise.id} 
               exercise={exercise} 
-              onEdit={setEditingExercise}
-              onDelete={setDeletingId}
             />
           ))}
           {filteredExercises?.length === 0 && (
