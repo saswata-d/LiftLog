@@ -109,6 +109,7 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
   const [urlText, setUrlText] = useState("");
   const [isLoadingUrl, setIsLoadingUrl] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const deleteAllMutation = useMutation({
@@ -378,18 +379,31 @@ function ImportExercisesDialog({ open, onOpenChange }: { open: boolean, onOpenCh
         </DialogFooter>
       </DialogContent>
 
-      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+      <AlertDialog open={showDeleteConfirm} onOpenChange={(open) => {
+        setShowDeleteConfirm(open);
+        if (!open) setDeleteConfirmText("");
+      }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete All Exercises?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently delete all exercises from your library. This action cannot be undone.
+              <br /><br />
+              Type <strong>DELETE</strong> to confirm:
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <Input
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            placeholder="Type DELETE to confirm"
+            className="mt-2"
+            data-testid="input-delete-confirm"
+          />
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction 
               onClick={() => deleteAllMutation.mutate()}
+              disabled={deleteConfirmText !== "DELETE" || deleteAllMutation.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-testid="button-confirm-delete-all"
             >
