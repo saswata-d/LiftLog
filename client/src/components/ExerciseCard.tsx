@@ -8,15 +8,26 @@ interface ExerciseCardProps {
 }
 
 export function ExerciseCard({ exercise }: ExerciseCardProps) {
+  const hasTwoImages = exercise.thumbnailUrl && exercise.thumbnailUrl2;
+
   return (
     <Card className="overflow-hidden card-hover group bg-white dark:bg-card border-border/50" data-testid={`card-exercise-${exercise.id}`}>
       <div className="aspect-video relative bg-muted/30">
         {exercise.thumbnailUrl ? (
-          <img 
-            src={exercise.thumbnailUrl} 
-            alt={exercise.name} 
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
+          <div className="w-full h-full relative">
+            <img 
+              src={exercise.thumbnailUrl} 
+              alt={exercise.name} 
+              className={`absolute inset-0 w-full h-full object-cover ${hasTwoImages ? 'animate-exercise-frame-1' : ''}`}
+            />
+            {hasTwoImages && (
+              <img 
+                src={exercise.thumbnailUrl2!} 
+                alt={exercise.name} 
+                className="absolute inset-0 w-full h-full object-cover animate-exercise-frame-2"
+              />
+            )}
+          </div>
         ) : (
           <div className="w-full h-full flex items-center justify-center text-muted-foreground/30 bg-secondary dark:bg-secondary/50">
             <span className="text-4xl font-display font-bold opacity-20">{exercise.name[0]}</span>
